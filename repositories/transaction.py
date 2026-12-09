@@ -47,6 +47,42 @@ def apply_operation(account_id: int, op_type: str, amount: float) -> float:
     conn.commit()
     conn.close()
     return new_balance
+import csv
+import io
 
+
+def get_transactions(account_id: int, start: str | None = None, end: str | None = None) -> list[dict]:
+    """Transactions d'un compte, filtrées par période (dates au format AAAA-MM-JJ)."""
+    query = (
+        "SELECT transaction_id, account_id, type, amount, balance_after, created_at "
+        "FROM transactions WHERE account_id = ?"
+    )
+    params = [account_id]
+    if start:
+        query += " AND created_at >= ?"
+        params.append(start)
+    if end:
+        query += " AND created_at <= ?"
+        params.append(end + " 23:59:59.999999")
+    query += " ORDER BY created_at"
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+    return rows
+
+
+def transactions_to_csv(rows: list[dict]) -> str:
+    """Transforme une liste de transactions en texte CSV."""
+    output = io.StringIO()
+    writer = csv.DictWriter(
+        output,
+        fieldnames=["transaction_id", "account_id", "type", "amount", "balance_after", "created_at"],
+    )
+    writer.writeheader()
+    writer.writerows(rows)
+    return output.getvalue()
 
 init_transactions_table()
